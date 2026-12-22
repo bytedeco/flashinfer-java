@@ -109,6 +109,15 @@ See [examples/](examples/) and [scripts/run-stress.sh](scripts/run-stress.sh):
 - `QwenStressTest` — 100 Chinese prompts, tokenizer UTF-8 round-trip, 8-token greedy
   generation per prompt on CUDA through the FlashInfer attention kernel
 
+`scripts/run-stress.sh` defaults to `-XX:TieredStopAtLevel=1` (C1-only JIT) to avoid a
+GraalVM JDK 25 C2 JIT crash observed when mixing LibTorch/JavaCPP native callbacks with
+C2-compiled `java.lang.String` intrinsics. Override with `JAVA_OPTS="..."` if desired.
+
+Measured on an NVIDIA GPU with the local Qwen3-0.6B safetensors model (`QwenStressTest`,
+100 prompts × 8 tokens, greedy, CUDA FlashInfer attention kernel, 4 consecutive runs):
+`12.10s / 12.86s / 13.32s / 24.32s`, **0 failures / 400/400 prompts**, 4.11–8.26 prompts/s.
+`NativeSmokeTest` and `UpstreamKernelBench` also pass with 0 failures (3/3 C1 runs).
+
 ## License
 
 Apache License 2.0 — see [LICENSE](LICENSE). Upstream FlashInfer headers are subject to

@@ -25,8 +25,9 @@ CP="$(mvn -o -q -f "$ROOT/java/pom.xml" dependency:build-classpath -Dmdep.output
 CP="$ROOT/java/target/classes:$ROOT/java/target/test-classes:$CP"
 
 echo "=== NativeSmokeTest ==="
-java -cp "$CP" NativeSmokeTest
+JAVA_OPTS="${JAVA_OPTS:--XX:TieredStopAtLevel=1}"
+java $JAVA_OPTS -cp "$CP" NativeSmokeTest
 echo "=== UpstreamKernelBench ==="
-java -cp "$CP" UpstreamKernelBench
+java $JAVA_OPTS -cp "$CP" UpstreamKernelBench
 echo "=== QwenStressTest ($MODEL, tokens=$MAX_TOKENS, workers=$WORKERS) ==="
-java -cp "$CP" QwenStressTest "$MODEL" "$MAX_TOKENS" "$WORKERS"
+java $JAVA_OPTS -cp "$CP" QwenStressTest "$MODEL" "$MAX_TOKENS" "$WORKERS"
