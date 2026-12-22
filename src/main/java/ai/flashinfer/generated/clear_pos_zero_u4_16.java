@@ -1,0 +1,10 @@
+package ai.flashinfer.generated;
+
+/** Generated from comm/pcie_ipc_all_reduce.cuh:501 (function). */
+public final class clear_pos_zero_u4_16 implements ai.flashinfer.NativeMappable {
+    private final long address;
+    public clear_pos_zero_u4_16(long address) { this.address = address; }
+    @Override public long address() { return address; }
+    /** comm/pcie_ipc_all_reduce.cuh:501 */
+    public static native void comm_pcie_ipc_all_reduce_clear_pos_zero_u4_16();
+}

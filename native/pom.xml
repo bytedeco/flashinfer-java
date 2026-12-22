@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.bytedeco</groupId>
+    <artifactId>flashinfer-java-parent</artifactId>
+    <version>0.7.8-1.5.14</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>flashinfer-java-native</artifactId>
+  <packaging>jar</packaging>
+  <name>FlashInfer Java native library</name>
+  <description>Prebuilt libflashinfer_java.so CUDA/C++ bridge with upstream FlashInfer kernels.</description>
+
+  <properties>
+    <flashinfer.native.file>libflashinfer_java.so</flashinfer.native.file>
+    <flashinfer.native.resource>ai/flashinfer/${flashinfer.native.classifier}/${flashinfer.native.file}</flashinfer.native.resource>
+  </properties>
+
+  <profiles>
+    <profile>
+      <id>platform-linux-x86_64</id>
+      <activation>
+        <os><family>unix</family><name>linux</name><arch>amd64</arch></os>
+      </activation>
+      <properties>
+        <flashinfer.native.classifier>linux-x86_64</flashinfer.native.classifier>
+        <flashinfer.native.file>libflashinfer_java.so</flashinfer.native.file>
+      </properties>
+    </profile>
+    <profile>
+      <id>platform-macos-x86_64</id>
+      <activation>
+        <os><family>mac</family><arch>x86_64</arch></os>
+      </activation>
+      <properties>
+        <flashinfer.native.classifier>macosx-x86_64</flashinfer.native.classifier>
+        <flashinfer.native.file>libflashinfer_java.dylib</flashinfer.native.file>
+      </properties>
+    </profile>
+    <profile>
+      <id>platform-macos-arm64</id>
+      <activation>
+        <os><family>mac</family><arch>aarch64</arch></os>
+      </activation>
+      <properties>
+        <flashinfer.native.classifier>macosx-arm64</flashinfer.native.classifier>
+        <flashinfer.native.file>libflashinfer_java.dylib</flashinfer.native.file>
+      </properties>
+    </profile>
+  </profiles>
+
+  <build>
+    <resources>
+      <resource>
+        <directory>${project.basedir}/lib/${flashinfer.native.classifier}</directory>
+        <includes>
+          <include>${flashinfer.native.file}</include>
+          <include>nvcc/*.so</include>
+        </includes>
+        <targetPath>ai/flashinfer/${flashinfer.native.classifier}</targetPath>
+      </resource>
+    </resources>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>default-jar</id>
+            <phase>package</phase>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <classifier />
+              <archive>
+                <manifestEntries>
+                  <Implementation-Title>FlashInfer Java native</Implementation-Title>
+                  <Implementation-Version>${project.version}</Implementation-Version>
+                </manifestEntries>
+              </archive>
+            </configuration>
+          </execution>
+          <execution>
+            <id>platform-jar</id>
+            <phase>package</phase>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <classifier>${flashinfer.native.classifier}</classifier>
+              <archive>
+                <manifestEntries>
+                  <Implementation-Title>FlashInfer Java native (${flashinfer.native.classifier})</Implementation-Title>
+                  <Implementation-Version>${project.version}</Implementation-Version>
+                </manifestEntries>
+              </archive>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

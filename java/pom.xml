@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.bytedeco</groupId>
+    <artifactId>flashinfer-java-parent</artifactId>
+    <version>0.7.8-1.5.14</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>flashinfer-java</artifactId>
+  <packaging>jar</packaging>
+  <name>FlashInfer Java (glue layer)</name>
+  <description>Generated Java API inventory, JNI façade, Qwen CUDA inference API and NVCC kernels for FlashInfer.</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.bytedeco</groupId>
+      <artifactId>flashinfer-java-native</artifactId>
+      <version>${project.version}</version>
+      <classifier>${flashinfer.native.classifier}</classifier>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.bytedeco</groupId>
+      <artifactId>javacpp</artifactId>
+      <version>${javacpp.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.bytedeco</groupId>
+      <artifactId>pytorch</artifactId>
+      <version>2.15.0-${javacpp.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.bytedeco</groupId>
+      <artifactId>cuda</artifactId>
+      <version>13.5-9.29-${javacpp.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.bytedeco</groupId>
+      <artifactId>openblas</artifactId>
+      <version>0.3.34-${javacpp.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.bytedeco</groupId>
+      <artifactId>openblas</artifactId>
+      <version>0.3.34-${javacpp.version}</version>
+      <classifier>${flashinfer.native.classifier}</classifier>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.bytedeco</groupId>
+      <artifactId>pytorch</artifactId>
+      <version>2.15.0-${javacpp.version}</version>
+      <classifier>${flashinfer.native.classifier}-gpu</classifier>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.bytedeco</groupId>
+      <artifactId>cuda</artifactId>
+      <version>13.5-9.29-${javacpp.version}</version>
+      <classifier>${flashinfer.native.classifier}</classifier>
+      <scope>runtime</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <sourceDirectory>../src/main/java</sourceDirectory>
+    <testSourceDirectory>../src/test/java</testSourceDirectory>
+    <resources>
+      <resource>
+        <directory>../native/include</directory>
+        <targetPath>ai/flashinfer/include</targetPath>
+      </resource>
+      <resource>
+        <directory>../tools</directory>
+        <includes>
+          <include>generate_api_inventory.cpp</include>
+          <include>java_api_map_init.inc</include>
+          <include>priority_java_names.json</include>
+          <include>python_api_names.json</include>
+        </includes>
+        <targetPath>ai/flashinfer/tools</targetPath>
+      </resource>
+    </resources>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive>
+            <manifestEntries>
+              <Implementation-Title>FlashInfer Java</Implementation-Title>
+              <Implementation-Version>${project.version}</Implementation-Version>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -1,0 +1,19 @@
+# Build outputs and local native binaries (libflashinfer_java.so is 41.5 MB;
+# stage locally with scripts/build_native.sh, or keep it out of Git).
+target/
+build/
+*.class
+*.log
+*.so
+*.so.*
+*.dylib
+*.a
+*.o
+hs_err_pid*.log
+replay_pid*.log
+core.*
+.DS_Store
+.idea/
+.vscode/
+__pycache__/
+*.pyc

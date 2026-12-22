@@ -1,0 +1,23 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Verify no oversized binaries are committed
+        run: |
+          find . -type f -size +80M -not -path './.git/*' -print | tee /tmp/large
+          test ! -s /tmp/large
+      - name: Build glue layer (native library staged separately)
+        run: mvn -B -pl java -am -DskipTests package

@@ -1,0 +1,197 @@
+package ai.flashinfer;
+
+import org.bytedeco.javacpp.Pointer;
+
+/**
+ * Python-compatible FlashInfer functional API.
+ *
+ * <p>Every public Python top-level function is mirrored as a static Java method. Each method accepts
+ * {@link Pointer} values pointing to contiguous device tensors and dispatches through a stable C
+ * ABI. Methods are grouped by implementation status:
+ *
+ * <ul>
+ *   <li>{@code NATIVE}: a real CUDA/libtorch FlashInfer-style kernel is linked into the library.
+ *   <li>{@code DECLARED}: the Python API name and calling convention are mirrored, but no C++20
+ *       translation for that specialized/JIT/backend-specific kernel is linked yet; the native call
+ *       throws {@link UnsupportedOperationException} rather than silently executing on CPU.
+ * </ul>
+ *
+ * <p>No Python interpreter, Python module, or JIT compilation is used at build time or runtime.
+ */
+public final class FlashInferPythonApi implements AutoCloseable {
+    /** Native implementation state for one API entry point. */
+    public enum Implementation { NATIVE, DECLARED }
+
+    private long handle;
+
+    public FlashInferPythonApi() {
+        this.handle = nativeCreate();
+        if (this.handle == 0L) throw new IllegalStateException("failed to initialize FlashInfer bridge");
+    }
+
+    public static String version() { return FlashInfer.version(); }
+    public static boolean cudaAvailable() { return FlashInfer.cudaAvailable(); }
+    public static long cudaLaunches() { return FlashInfer.attentionCudaLaunches(); }
+    public static void resetCounters() { FlashInfer.resetAttentionCounters(); }
+
+    /** Reports whether a native implementation is linked for a Python-named API. */
+    public static Implementation implementationOf(String pythonName) {
+        int status = nativeImplementation(pythonName);
+        return status == 1 ? Implementation.NATIVE : Implementation.DECLARED;
+    }
+
+    static void requireNative(String pythonName) {
+        if (implementationOf(pythonName) != Implementation.NATIVE) {
+            throw new UnsupportedOperationException(
+                    "FlashInfer Python API " + pythonName + " is declared but its native C++/CUDA "
+                    + "translation is not linked in this build");
+        }
+    }
+
+    private void call0(String name) { nativeCall0(handle, name); }
+    private void call1(String name, Pointer a) { nativeCall1(handle, name, a.address()); }
+    private void call2(String name, Pointer a, Pointer b) { nativeCall2(handle, name, a.address(), b.address()); }
+    private void call3(String name, Pointer a, Pointer b, Pointer c) { nativeCall3(handle, name, a.address(), b.address(), c.address()); }
+    private void call4(String name, Pointer a, Pointer b, Pointer c, Pointer d) { nativeCall4(handle, name, a.address(), b.address(), c.address(), d.address()); }
+    private void call5(String name, Pointer a, Pointer b, Pointer c, Pointer d, Pointer e) { nativeCall5(handle, name, a.address(), b.address(), c.address(), d.address(), e.address()); }
+    private void call6(String name, Pointer a, Pointer b, Pointer c, Pointer d, Pointer e, Pointer f) { nativeCall6(handle, name, a.address(), b.address(), c.address(), d.address(), e.address(), f.address()); }
+
+    // Core functional attention (implemented natively).
+    public void singleDecodeWithKvCache(Pointer q, Pointer k, Pointer v, Pointer output,
+                                        int kvLen, int qoHeads, int kvHeads, int headDim, int scalarType) {
+        requireNative("single_decode_with_kv_cache");
+        FlashInfer.singleDecodeWithKvCache(q, k, v, output, kvLen, qoHeads, kvHeads, headDim, scalarType);
+    }
+
+    public void singlePrefillWithKvCache(Pointer q, Pointer k, Pointer v, Pointer output,
+                                         int qLen, int kvLen, int qoHeads, int kvHeads, int headDim,
+                                         int scalarType, boolean causal) {
+        requireNative("single_prefill_with_kv_cache");
+        callPrefill(q.address(), k.address(), v.address(), output.address(),
+                    qLen, kvLen, qoHeads, kvHeads, headDim, scalarType, causal ? 1 : 0);
+    }
+
+    // Elementwise/normalization/activation declarations. These become NATIVE as kernels are linked.
+    public Pointer rmsnorm(Pointer input, Pointer weight, Pointer output,
+                           int rows, int cols, int scalarType, double eps) {
+        callRmsnorm("rmsnorm", input.address(), weight.address(), output.address(), rows, cols, scalarType, eps);
+        return output;
+    }
+    public void fusedAddRmsnorm(Pointer input, Pointer residual, Pointer weight,
+                                int rows, int cols, int scalarType, double eps) {
+        callFusedAddRmsnorm("fused_add_rmsnorm", input.address(), residual.address(), weight.address(), rows, cols, scalarType, eps);
+    }
+    public Pointer fusedRmsnormSilu(Pointer input, Pointer weight, Pointer output) { call3("fused_rmsnorm_silu", input, weight, output); return output; }
+    public Pointer layernorm(Pointer input, Pointer gemma, Pointer beta, Pointer output,
+                             int rows, int cols, int scalarType, double eps) {
+        callLayernorm("layernorm", input.address(), gemma.address(), beta.address(), output.address(), rows, cols, scalarType, eps);
+        return output;
+    }
+    public Pointer geluAndMul(Pointer input, Pointer output) { call2("gelu_and_mul", input, output); return output; }
+    public Pointer geluTanhAndMul(Pointer input, Pointer output) { call2("gelu_tanh_and_mul", input, output); return output; }
+    public Pointer siluAndMul(Pointer input, Pointer output) { call2("silu_and_mul", input, output); return output; }
+    public Pointer applyRope(Pointer q, Pointer k, Pointer indptr, Pointer offsets, Pointer qOut, Pointer kOut) { call6("apply_rope", q, k, indptr, offsets, qOut, kOut); return qOut; }
+    public void applyRopeInplace(Pointer q, Pointer k, Pointer indptr, Pointer offsets) { call4("apply_rope_inplace", q, k, indptr, offsets); }
+    public Pointer applyRopePosIds(Pointer q, Pointer k, Pointer posIds, Pointer qOut, Pointer kOut) { call5("apply_rope_pos_ids", q, k, posIds, qOut, kOut); return qOut; }
+    public void applyRopePosIdsInplace(Pointer q, Pointer k, Pointer posIds) { call3("apply_rope_pos_ids_inplace", q, k, posIds); }
+    public Pointer applyRopeWithCosSinCache(Pointer input, Pointer cosSinCache, Pointer output) { call3("apply_rope_with_cos_sin_cache", input, cosSinCache, output); return output; }
+    public void applyRopeWithCosSinCacheInplace(Pointer input, Pointer cosSinCache) { call2("apply_rope_with_cos_sin_cache_inplace", input, cosSinCache); }
+    public Pointer applyLlama31Rope(Pointer q, Pointer k, Pointer indptr, Pointer offsets, Pointer qOut, Pointer kOut) { call6("apply_llama31_rope", q, k, indptr, offsets, qOut, kOut); return qOut; }
+    public void applyLlama31RopeInplace(Pointer q, Pointer k, Pointer indptr, Pointer offsets) { call4("apply_llama31_rope_inplace", q, k, indptr, offsets); }
+    public Pointer applyLlama31RopePosIds(Pointer q, Pointer k, Pointer posIds, Pointer qOut, Pointer kOut) { call5("apply_llama31_rope_pos_ids", q, k, posIds, qOut, kOut); return qOut; }
+    public void applyLlama31RopePosIdsInplace(Pointer q, Pointer k, Pointer posIds) { call3("apply_llama31_rope_pos_ids_inplace", q, k, posIds); }
+
+    // Softmax/sampling/cascade declarations.
+    public Pointer softmax(Pointer logits, Pointer output, int rows, int cols, int scalarType) {
+        callSoftmax("softmax", logits.address(), output.address(), rows, cols, scalarType);
+        return output;
+    }
+    public Pointer logSoftmax(Pointer logits, Pointer output, int rows, int cols, int scalarType) {
+        callSoftmax("log_softmax", logits.address(), output.address(), rows, cols, scalarType);
+        return output;
+    }
+    public Pointer logProbs(Pointer logits, Pointer indices, Pointer output) { call3("log_probs", logits, indices, output); return output; }
+    public Pointer mergeState(Pointer vA, Pointer sA, Pointer vB, Pointer sB, Pointer vOut, Pointer sOut,
+                               int rows, int headDim, int scalarType) {
+        callMerge("merge_state", vA.address(), sA.address(), vB.address(), sB.address(), vOut.address(), sOut.address(), rows, headDim, scalarType);
+        return vOut;
+    }
+    public void mergeStateInPlace(Pointer v, Pointer s, Pointer vB, Pointer sB,
+                                  int rows, int headDim, int scalarType) {
+        callMerge("merge_state_in_place", v.address(), s.address(), vB.address(), sB.address(), v.address(), s.address(), rows, headDim, scalarType);
+    }
+    public Pointer mergeStates(Pointer v, Pointer s, Pointer vOut, Pointer sOut,
+                                int rows, int headDim, int scalarType) {
+        callMerge("merge_states", v.address(), s.address(), v.address(), s.address(), vOut.address(), sOut.address(), rows, headDim, scalarType);
+        return vOut;
+    }
+    public Pointer topKSamplingFromProbs(Pointer probs, Pointer output) { call2("top_k_sampling_from_probs", probs, output); return output; }
+    public Pointer topPSamplingFromProbs(Pointer probs, Pointer output) { call2("top_p_sampling_from_probs", probs, output); return output; }
+    public Pointer topKTopPSamplingFromProbs(Pointer probs, Pointer output) { call2("top_k_top_p_sampling_from_probs", probs, output); return output; }
+    public Pointer topKTopPSamplingFromLogits(Pointer logits, Pointer output) { call2("top_k_top_p_sampling_from_logits", logits, output); return output; }
+    public Pointer samplingFromProbs(Pointer probs, Pointer output) { call2("sampling_from_probs", probs, output); return output; }
+    public Pointer samplingFromLogits(Pointer logits, Pointer output) { call2("sampling_from_logits", logits, output); return output; }
+    public Pointer minPSamplingFromProbs(Pointer probs, Pointer output) { call2("min_p_sampling_from_probs", probs, output); return output; }
+    public Pointer chainSpeculativeSampling(Pointer draftProbs, Pointer draftIds, Pointer targetProbs, Pointer output) { call4("chain_speculative_sampling", draftProbs, draftIds, targetProbs, output); return output; }
+
+    // Quantization declarations.
+    public Pointer fp8Quantize(Pointer input, Pointer output) { call2("fp8_quantize", input, output); return output; }
+    public Pointer fp4Quantize(Pointer input, Pointer output) { call2("fp4_quantize", input, output); return output; }
+
+    /** Generic dispatch used by the generated declarations and future kernel additions. */
+    public void dispatch(String pythonName, Pointer... tensors) {
+        long[] addresses = new long[tensors.length];
+        for (int i = 0; i < tensors.length; ++i) addresses[i] = tensors[i].address();
+        nativeDispatch(handle, pythonName, addresses);
+    }
+
+    @Override public void close() {
+        if (handle != 0L) {
+            nativeDestroy(handle);
+            handle = 0L;
+        }
+    }
+
+    private void callPrefill(long q, long k, long v, long output,
+                             int qLen, int kvLen, int qoHeads, int kvHeads, int headDim,
+                             int scalarType, int causal) {
+        nativePrefill(handle, q, k, v, output, qLen, kvLen, qoHeads, kvHeads, headDim, scalarType, causal);
+    }
+
+    private void callSoftmax(String name, long input, long output, int rows, int cols, int scalarType) {
+        nativeSoftmax(handle, name, input, output, rows, cols, scalarType, 0.0);
+    }
+    private void callRmsnorm(String name, long input, long weight, long output, int rows, int cols, int scalarType, double eps) {
+        nativeNorm(handle, name, input, weight, output, 0L, rows, cols, scalarType, eps);
+    }
+    private void callFusedAddRmsnorm(String name, long input, long residual, long weight, int rows, int cols, int scalarType, double eps) {
+        nativeNorm(handle, name, input, weight, input, residual, rows, cols, scalarType, eps);
+    }
+    private void callLayernorm(String name, long input, long gemma, long beta, long output, int rows, int cols, int scalarType, double eps) {
+        nativeNorm(handle, name, input, gemma, output, beta, rows, cols, scalarType, eps);
+    }
+    private void callActivation(String name, long input, long output, int rows, int cols, int scalarType) {
+        nativeActivation(handle, name, input, output, rows, cols, scalarType);
+    }
+    private void callMerge(String name, long va, long sa, long vb, long sb, long vo, long so, int rows, int headDim, int scalarType) {
+        nativeMerge(handle, name, va, sa, vb, sb, vo, so, rows, headDim, scalarType);
+    }
+
+    private static native void nativePrefill(long handle, long q, long k, long v, long output,
+            int qLen, int kvLen, int qoHeads, int kvHeads, int headDim, int scalarType, int causal);
+    private static native long nativeCreate();
+    private static native void nativeDestroy(long handle);
+    private static native int nativeImplementation(String name);
+    private static native void nativeCall0(long handle, String name);
+    private static native void nativeCall1(long handle, String name, long a);
+    private static native void nativeCall2(long handle, String name, long a, long b);
+    private static native void nativeCall3(long handle, String name, long a, long b, long c);
+    private static native void nativeCall4(long handle, String name, long a, long b, long c, long d);
+    private static native void nativeCall5(long handle, String name, long a, long b, long c, long d, long e);
+    private static native void nativeCall6(long handle, String name, long a, long b, long c, long d, long e, long f);
+    private static native void nativeDispatch(long handle, String name, long[] addresses);
+    private static native void nativeSoftmax(long handle, String name, long input, long output, int rows, int cols, int scalarType, double temperature);
+    private static native void nativeNorm(long handle, String name, long input, long weight, long output, long extra, int rows, int cols, int scalarType, double eps);
+    private static native void nativeActivation(long handle, String name, long input, long output, int rows, int cols, int scalarType);
+    private static native void nativeMerge(long handle, String name, long va, long sa, long vb, long sb, long vo, long so, int rows, int headDim, int scalarType);
+}
